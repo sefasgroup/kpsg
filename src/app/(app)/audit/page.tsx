@@ -114,7 +114,9 @@ export default async function AuditPage({
         </CardHeader>
 
         <p className="mb-3 text-meta text-ink-muted">
-          Setiap tindakan yang mengubah rekam medis, stok, atau uang tercatat di
+          Setiap tindakan yang mengubah rekam medis, stok, atau uang — serta
+          setiap kali rekam medis dibuka (<span className="font-mono">view</span>)
+          atau dicetak (<span className="font-mono">print</span>) — tercatat di
           sini beserta pelakunya. Entri tidak pernah dihapus — pembatalan pun
           menghasilkan entri baru, bukan menghilangkan yang lama.
         </p>
