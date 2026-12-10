@@ -343,6 +343,10 @@ try {
 if (adaStorage) {
   const sumber = await daftarBerkas(asalStorage);
   jumlahBerkas = sumber.length;
+  // Dibuat lebih dulu: storage/ yang kosong (hanya .gitignore) tidak menyalin
+  // apa pun, dan pencocokan jumlah di bawah akan gagal membaca folder yang
+  // tidak pernah ada.
+  await mkdir(path.join(folder, "storage"), { recursive: true, mode: 0o700 });
   for (const rel of sumber) {
     const tujuan = path.join(folder, "storage", rel + (kunci ? AKHIRAN : ""));
     await mkdir(path.dirname(tujuan), { recursive: true, mode: 0o700 });
