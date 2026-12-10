@@ -46,7 +46,9 @@ export type JenisNotifikasi =
   // --- Kepatuhan & keuangan penjamin ---
   | "ikp_baru"          // Pelapor      -> Admin Cabang (KTD & sentinel saja)
   | "klaim_terlambat"   // Sapuan harian -> Admin Cabang
-  | "pengembalian_dana"; // Lab membatalkan order yang sudah dibayar -> Admin Cabang
+  | "pengembalian_dana" // Lab membatalkan order yang sudah dibayar -> Admin Cabang
+  // --- Keamanan ---
+  | "anomali_akses";   // scripts/pantau-akses.mjs -> Super Admin & Admin Cabang
 
 type Sasaran =
   | { userId: number }

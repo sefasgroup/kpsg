@@ -34,6 +34,8 @@ const AKSI_VARIAN: Record<string, BadgeVariant> = {
   // Akses BACA data klinis (lib/audit-akses.ts).
   view: "neutral",
   print: "info",
+  // Temuan pemantauan akses (scripts/pantau-akses.mjs).
+  anomali_akses: "danger",
   import: "info",
   open_shift: "neutral",
   close_shift: "neutral",
@@ -54,7 +56,7 @@ export default async function AuditPage({
   ]);
 
   const sensitif = log.filter((l) =>
-    ["void", "delete", "reset_password", "reset_mfa", "mfa_nonaktif", "pay"].includes(l.aksi),
+    ["void", "delete", "reset_password", "reset_mfa", "mfa_nonaktif", "pay", "anomali_akses"].includes(l.aksi),
   ).length;
   const aksiUnik = [...new Set(log.map((l) => l.aksi))].sort();
 
@@ -152,7 +154,9 @@ export default async function AuditPage({
                       </span>
                     </td>
                     <td className="px-3 py-1.5">
-                      <p className="text-ink">{l.pelaku ?? "—"}</p>
+                      <p className="text-ink">
+                        {l.pelaku ?? (l.aksi === "anomali_akses" ? "Sistem (pemantauan)" : "—")}
+                      </p>
                       <p className="text-meta text-ink-faint">
                         {l.role_nama ?? "—"}
                         {l.site_nama ? ` · ${l.site_nama}` : ""}

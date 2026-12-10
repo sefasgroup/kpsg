@@ -15,6 +15,7 @@
     "db:migrasi": "node scripts/migrasi.mjs",
     "backup": "node scripts/backup.mjs",
     "uji:pulih": "node scripts/uji-pulih.mjs",
+    "pantau:akses": "node scripts/pantau-akses.mjs",
     "sapu:tertunda": "node uji/jalankan.mjs scripts/sapu-tertunda.ts",
     "simulasi": "node uji/jalankan.mjs uji/simulasi-klinik.ts",
     "uji": "node uji/jalankan.mjs",

@@ -99,6 +99,17 @@ export const GAYA_NOTIFIKASI: Record<string, Gaya> = {
     warna: "text-warning",
     mendesak: true,
   },
+  /*
+   * Pola akses tidak wajar terhadap rekam medis atau percobaan login
+   * beruntun (scripts/pantau-akses.mjs). Mendesak: kebocoran data yang
+   * sedang berlangsung hanya bisa dihentikan selagi masih berlangsung.
+   */
+  anomali_akses: {
+    label: "Peringatan keamanan",
+    icon: ShieldAlert,
+    warna: "text-danger",
+    mendesak: true,
+  },
   stok_menipis: { label: "Stok menipis", icon: Package, warna: "text-warning" },
   stok_habis: {
     label: "Stok habis",
