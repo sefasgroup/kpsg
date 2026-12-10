@@ -8,6 +8,7 @@ import {
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, TriaseBadge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
+import { catatAkses } from "@/lib/audit-akses";
 import { cabangBacaDetail } from "@/lib/session";
 import { queryOne } from "@/lib/db";
 import {
@@ -105,6 +106,10 @@ export default async function PemeriksaanPage({
 
   const visit = await getPemeriksaan(visitId, cabangBacaDetail(session));
   if (!visit) notFound();
+  await catatAkses({
+    session, aksi: "view", entity: "visits", entityId: visitId,
+    info: { layar: "rme", patient_id: visit.patient_id },
+  });
 
   const [
     asesmen, diagnoses, procedures, resep, orderLab, hasilLab, setelan,

@@ -4,9 +4,11 @@ import { cache } from "react";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import type { RowDataPacket } from "mysql2";
-import { execute, query, queryOne } from "./db";
-import { getSession, type SessionUser } from "./session";
+import { execute, query, queryOne, transaction } from "./db";
+import { getSession, type SessionUser, type TantanganMfa } from "./session";
 import { canAccess, type RoleCode } from "./rbac";
+import { wajibMfa } from "./mfa";
+import { periksaKodeMfa, type CaraMfa } from "./mfa-akun";
 
 /** Modul ini berjalan di Node runtime saja (bcrypt + mysql2). */
 
@@ -15,6 +17,8 @@ type UserRow = RowDataPacket & {
   nama: string;
   username: string;
   password_hash: string;
+  /** Rahasia TOTP terenkripsi; NULL = MFA belum aktif. */
+  mfa_secret: string | null;
   is_active: number;
   must_change_pw: number;
   site_id: number | null;
@@ -44,17 +48,21 @@ const HASH_PENGGANTI = "$2b$10$MVudUl1UCzEz4aHduYpMDeHuSinX0hR60VmViNcL6HTRTpxQO
  * peran diganti, penugasan cabang diubah — seluruh sesi lama berakhir.
  * Tanpa ini akun yang dinonaktifkan atau diturunkan perannya tetap bekerja
  * sampai tokennya kedaluwarsa (10 jam).
+ *
+ * Rahasia MFA ikut HANYA bila ada: mengaktifkan, mereset, atau mematikan
+ * MFA mengakhiri sesi lama, sementara akun tanpa MFA tetap memakai sidik
+ * yang sama seperti sebelum fitur ini ada (deploy tidak mengeluarkan semua
+ * orang).
  */
 function sidikAkun(row: UserRow): string {
-  return createHash("sha256")
-    .update([row.password_hash, row.role_code, row.site_id ?? "-", row.site_tambahan ?? "-"].join("|"))
-    .digest("base64url")
-    .slice(0, 24);
+  const bagian = [row.password_hash, row.role_code, row.site_id ?? "-", row.site_tambahan ?? "-"];
+  if (row.mfa_secret) bagian.push(row.mfa_secret);
+  return createHash("sha256").update(bagian.join("|")).digest("base64url").slice(0, 24);
 }
 
 /** Kolom akun yang dipakai bersama oleh login dan pemeriksaan sesi. */
 const SQL_AKUN = `
-  SELECT u.id, u.nama, u.username, u.password_hash, u.is_active, u.must_change_pw,
+  SELECT u.id, u.nama, u.username, u.password_hash, u.mfa_secret, u.is_active, u.must_change_pw,
          u.site_id, s.nama AS site_nama,
          IF(s.id IS NOT NULL AND s.is_active = 1 AND s.deleted_at IS NULL, s.id, NULL) AS site_aktif,
          r.code AS role_code, r.nama AS role_nama,
@@ -84,14 +92,23 @@ async function sesiDariBaris(row: UserRow): Promise<SessionUser | null> {
     siteNama: siteId !== null && siteId === row.site_aktif ? row.site_nama : null,
     siteIds,
     mustChangePw: Boolean(row.must_change_pw),
+    mfaBelum: !row.mfa_secret && wajibMfa(row.role_code),
     sv: sidikAkun(row),
   };
 }
 
+/**
+ * Memeriksa username + password.
+ *
+ * `perluKodeMfa` berarti password benar tetapi sesi BELUM boleh terbit:
+ * pemanggil harus meminta kode verifikasi dua langkah lebih dulu
+ * (`verifikasiKodeLogin`). Berlaku untuk setiap akun yang MFA-nya aktif,
+ * termasuk peran yang mengaktifkannya secara sukarela.
+ */
 export async function verifyCredentials(
   username: string,
   password: string,
-): Promise<SessionUser | null> {
+): Promise<{ sesi: SessionUser; perluKodeMfa: boolean } | null> {
   const row = await queryOne<UserRow>(
     `${SQL_AKUN}
       WHERE u.username = ? AND u.deleted_at IS NULL
@@ -109,8 +126,38 @@ export async function verifyCredentials(
   const sesi = await sesiDariBaris(row);
   if (!sesi) return null;
 
-  await execute(`UPDATE users SET last_login_at = NOW() WHERE id = ?`, [row.id]);
-  return sesi;
+  const perluKodeMfa = Boolean(row.mfa_secret);
+  if (!perluKodeMfa) await tandaiLogin(row.id);
+  return { sesi, perluKodeMfa };
+}
+
+export async function tandaiLogin(userId: number) {
+  await execute(`UPDATE users SET last_login_at = NOW() WHERE id = ?`, [userId]);
+}
+
+/**
+ * Langkah kedua login: kode TOTP atau kode cadangan.
+ *
+ * Sidik akun dari tantangan dicocokkan ulang — password yang direset atau
+ * akun yang dinonaktifkan dalam lima menit itu membatalkan tantangannya.
+ */
+export async function verifikasiKodeLogin(
+  t: TantanganMfa,
+  kode: string,
+): Promise<{ sesi: SessionUser; cara: CaraMfa } | null> {
+  const row = await queryOne<UserRow>(
+    `${SQL_AKUN} WHERE u.id = ? AND u.deleted_at IS NULL AND u.is_active = 1 LIMIT 1`,
+    [t.uid],
+  );
+  if (!row || sidikAkun(row) !== t.sv || !row.mfa_secret) return null;
+
+  const cara = await transaction((conn) => periksaKodeMfa(conn, row.id, kode));
+  if (!cara) return null;
+
+  const sesi = await sesiDariBaris(row);
+  if (!sesi) return null;
+  await tandaiLogin(row.id);
+  return { sesi, cara };
 }
 
 /**

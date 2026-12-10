@@ -26,6 +26,14 @@ const AKSI_VARIAN: Record<string, BadgeVariant> = {
   void: "danger",
   delete: "danger",
   reset_password: "warning",
+  reset_mfa: "warning",
+  login_gagal: "warning",
+  login_mfa_gagal: "warning",
+  mfa_aktif: "success",
+  mfa_nonaktif: "warning",
+  // Akses BACA data klinis (lib/audit-akses.ts).
+  view: "neutral",
+  print: "info",
   import: "info",
   open_shift: "neutral",
   close_shift: "neutral",
@@ -46,7 +54,7 @@ export default async function AuditPage({
   ]);
 
   const sensitif = log.filter((l) =>
-    ["void", "delete", "reset_password", "pay"].includes(l.aksi),
+    ["void", "delete", "reset_password", "reset_mfa", "mfa_nonaktif", "pay"].includes(l.aksi),
   ).length;
   const aksiUnik = [...new Set(log.map((l) => l.aksi))].sort();
 

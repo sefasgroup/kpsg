@@ -5,6 +5,7 @@ import { ArrowLeft, Zap } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
+import { catatAkses } from "@/lib/audit-akses";
 import { cabangBacaDetail } from "@/lib/session";
 import { queryOne } from "@/lib/db";
 import { getOrderLab, parameterOrder } from "@/lib/lab";
@@ -35,6 +36,7 @@ export default async function InputHasilPage({
 
   const order = await getOrderLab(orderId, cabangBacaDetail(session));
   if (!order) notFound();
+  await catatAkses({ session, aksi: "view", entity: "lab_orders", entityId: orderId, info: { layar: "lab" } });
 
   const [parameter, site] = await Promise.all([
     parameterOrder(orderId),

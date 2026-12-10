@@ -10,7 +10,7 @@ import { canAccess } from "@/lib/rbac";
  * proxy saja tidak cukup karena Route Handler bisa dipanggil langsung.
  */
 
-const PUBLIC = ["/login", "/api/auth/login", "/api/auth/sesi-berakhir"];
+const PUBLIC = ["/login", "/api/auth/login", "/api/auth/mfa", "/api/auth/sesi-berakhir"];
 
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -33,8 +33,16 @@ export default async function proxy(request: NextRequest) {
    * sebelum bekerja. Tanpa ini setiap password staf selamanya adalah
    * password yang dipilih atau dilihat orang lain — dan siapa pun yang
    * mengetahuinya bisa bekerja atas nama staf itu.
+   *
+   * Hal yang sama untuk MFA wajib (Super Admin, Admin Cabang) yang belum
+   * didaftarkan: akun berhak administratif tidak boleh bekerja hanya dengan
+   * password.
    */
-  if (session.mustChangePw && pathname !== "/akun" && !pathname.startsWith("/api/auth/")) {
+  if (
+    (session.mustChangePw || session.mfaBelum) &&
+    pathname !== "/akun" &&
+    !pathname.startsWith("/api/auth/")
+  ) {
     return NextResponse.redirect(new URL("/akun", request.url));
   }
 

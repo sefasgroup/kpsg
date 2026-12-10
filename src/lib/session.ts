@@ -47,6 +47,12 @@ export type SessionUser = {
   siteIds: number[];
   mustChangePw: boolean;
   /**
+   * Peran ini wajib MFA tetapi pemiliknya belum mendaftarkannya. Seperti
+   * `mustChangePw`, pengguna ditahan di halaman Akun Saya sampai selesai.
+   * Opsional karena token lama belum membawanya.
+   */
+  mfaBelum?: boolean;
+  /**
    * Sidik akun saat token terbit — lihat `sidikAkun()` di lib/auth.ts.
    * Opsional hanya karena token lama belum membawanya; token tanpa sidik
    * dianggap tidak sah dan pemiliknya diminta masuk ulang.
@@ -113,6 +119,53 @@ export async function verifySession(token: string): Promise<SessionUser | null> 
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------
+// Tantangan MFA — jembatan antara langkah password dan langkah kode
+// ---------------------------------------------------------------------
+
+/**
+ * Cookie yang membuktikan "password akun ini sudah benar, tinggal kodenya".
+ * Bukan sesi: penerbitnya berbeda (`ISSUER_MFA`), sehingga verifySession()
+ * menolaknya, dan path-nya hanya rute verifikasi kode.
+ */
+export const MFA_COOKIE = "kpsg_mfa";
+const ISSUER_MFA = "simklinik-kpsg-mfa";
+const MFA_MAX_AGE = 5 * 60;
+
+export type TantanganMfa = { uid: number; username: string; sv: string };
+
+export async function setTantanganMfa(t: TantanganMfa) {
+  const token = await new SignJWT({ ...t })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setIssuer(ISSUER_MFA)
+    .setExpirationTime(`${MFA_MAX_AGE}s`)
+    .sign(secret());
+  (await cookies()).set(MFA_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+    path: "/api/auth/mfa",
+    maxAge: MFA_MAX_AGE,
+  });
+}
+
+export async function bacaTantanganMfa(): Promise<TantanganMfa | null> {
+  const token = (await cookies()).get(MFA_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secret(), { issuer: ISSUER_MFA });
+    const p = payload as unknown as TantanganMfa;
+    return typeof p.uid === "number" && typeof p.sv === "string" ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function hapusTantanganMfa() {
+  (await cookies()).delete({ name: MFA_COOKIE, path: "/api/auth/mfa" });
 }
 
 /**

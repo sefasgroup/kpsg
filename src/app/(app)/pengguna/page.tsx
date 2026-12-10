@@ -6,7 +6,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { requireRole } from "@/lib/auth";
 import { daftarCabang, daftarPengguna } from "@/lib/master";
 import { formatRupiah, formatTanggalPendek } from "@/lib/format";
-import { FormPengguna, ResetPassword, TogglePengguna } from "./pengguna-client";
+import { FormPengguna, ResetMfa, ResetPassword, TogglePengguna } from "./pengguna-client";
 
 export const metadata: Metadata = { title: "Pengguna & Role" };
 export const dynamic = "force-dynamic";
@@ -116,6 +116,9 @@ export default async function PenggunaPage() {
                         wajib ganti password
                       </span>
                     ) : null}
+                    {p.mfa_aktif === 1 ? (
+                      <span className="block text-micro text-success uppercase">2FA aktif</span>
+                    ) : null}
                   </td>
                   <td className="px-3 py-1.5">
                     <Badge variant={p.is_active === 1 ? "success" : "danger"}>
@@ -148,6 +151,7 @@ export default async function PenggunaPage() {
                         }}
                       />
                       <ResetPassword id={p.id} nama={p.nama} />
+                      {p.mfa_aktif === 1 ? <ResetMfa id={p.id} nama={p.nama} /> : null}
                       <TogglePengguna id={p.id} aktif={p.is_active === 1} nama={p.nama} />
                     </div>
                   </td>

@@ -3,8 +3,8 @@ import { z } from "zod";
 import { auditLog, verifyCredentials } from "@/lib/auth";
 import { catatBerhasil, catatGagal, ipKlien, menitTerkunci } from "@/lib/batas-login";
 import { execute } from "@/lib/db";
-import { setSessionCookie, signSession } from "@/lib/session";
-import { HOME_ROUTE } from "@/lib/rbac";
+import { setSessionCookie, setTantanganMfa, signSession } from "@/lib/session";
+import { tujuanSetelahMasuk } from "@/lib/rbac";
 
 export const runtime = "nodejs";
 
@@ -39,8 +39,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const user = await verifyCredentials(username, password);
-  if (!user) {
+  const hasil = await verifyCredentials(username, password);
+  if (!hasil) {
     catatGagal(ip, username);
     /*
      * Login gagal ikut tercatat — tanpa jejak, percobaan menebak password
@@ -62,6 +62,20 @@ export async function POST(request: Request) {
     );
   }
 
+  const user = hasil.sesi;
+
+  if (hasil.perluKodeMfa) {
+    /*
+     * Password benar, tetapi sesi belum terbit. Hitungan percobaan gagal
+     * SENGAJA tidak dinolkan di sini: bila dinolkan, penyerang yang sudah
+     * tahu password bisa menebak kode 6 digit tanpa batas dengan mengulang
+     * langkah password setiap lima kali gagal. Penolan baru terjadi setelah
+     * kodenya benar (/api/auth/mfa).
+     */
+    await setTantanganMfa({ uid: user.id, username: user.username, sv: user.sv ?? "" });
+    return NextResponse.json({ mfa: true });
+  }
+
   catatBerhasil(ip, username);
   await setSessionCookie(await signSession(user));
 
@@ -74,8 +88,5 @@ export async function POST(request: Request) {
     userAgent: request.headers.get("user-agent"),
   });
 
-  return NextResponse.json({
-    // Pengguna yang wajib mengganti password langsung diarahkan ke sana.
-    redirectTo: user.mustChangePw ? "/akun" : HOME_ROUTE[user.role],
-  });
+  return NextResponse.json({ redirectTo: tujuanSetelahMasuk(user) });
 }

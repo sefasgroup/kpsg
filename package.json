@@ -13,9 +13,12 @@
     "typecheck": "tsc --noEmit",
     "db:reset": "mysql -u root < db/schema.sql && mysql -u root < db/seed.sql",
     "db:migrasi": "node scripts/migrasi.mjs",
+    "backup": "node scripts/backup.mjs",
     "sapu:tertunda": "node uji/jalankan.mjs scripts/sapu-tertunda.ts",
     "simulasi": "node uji/jalankan.mjs uji/simulasi-klinik.ts",
-    "uji": "node uji/jalankan.mjs"
+    "uji": "node uji/jalankan.mjs",
+    "sbom": "npm sbom --sbom-format cyclonedx --omit dev --package-lock-only > sbom.cdx.json",
+    "audit:prod": "npm audit --omit dev --audit-level high"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.6.0",
@@ -35,7 +38,8 @@
     "react-to-print": "^3.3.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.6.0",
-    "zod": "^4.4.3",
+    "uqr": "^0.1.3",
+    "zod": "^4.6.7",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

@@ -3,8 +3,11 @@ import { KeyRound } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
+import { ROLE_WAJIB_MFA, wajibMfa } from "@/lib/mfa";
+import { statusMfa } from "@/lib/mfa-akun";
 import { HOME_ROUTE } from "@/lib/rbac";
 import { GantiPasswordForm } from "./ganti-password-form";
+import { MfaCard } from "./mfa-card";
 
 export const metadata: Metadata = { title: "Akun Saya" };
 export const dynamic = "force-dynamic";
@@ -14,11 +17,18 @@ export default async function AkunPage() {
 
   // Dibaca dari database, bukan token: setelah password diganti, token lama
   // masih membawa `mustChangePw: true` sampai halaman dimuat ulang.
-  const row = await queryOne<import("mysql2").RowDataPacket & { must_change_pw: number }>(
-    `SELECT must_change_pw FROM users WHERE id = ?`,
-    [session.id],
-  );
+  const [row, mfa] = await Promise.all([
+    queryOne<import("mysql2").RowDataPacket & { must_change_pw: number }>(
+      `SELECT must_change_pw FROM users WHERE id = ?`,
+      [session.id],
+    ),
+    statusMfa(session.id),
+  ]);
   const wajib = Boolean(row?.must_change_pw);
+  const mfaWajib = ROLE_WAJIB_MFA.includes(session.role);
+  // Hanya pendaftaran yang DIPAKSA yang perlu mengantar pengguna ke beranda
+  // setelahnya; selain itu ia memang sedang di halaman ini atas kemauannya.
+  const mfaTertahan = !mfa.aktif && wajibMfa(session.role);
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">
@@ -27,6 +37,12 @@ export default async function AkunPage() {
           Password Anda masih password sementara dari administrator. Ganti
           sekarang sebelum mulai bekerja — password yang pernah dilihat orang
           lain bukan lagi rahasia Anda.
+        </p>
+      ) : null}
+      {mfaTertahan ? (
+        <p className="rounded-lg border border-warning/25 bg-warning-bg px-4 py-2.5 text-body text-ink">
+          Akun {session.roleNama} wajib memakai verifikasi dua langkah. Aktifkan
+          di bawah sebelum mulai bekerja.
         </p>
       ) : null}
 
@@ -48,6 +64,13 @@ export default async function AkunPage() {
           berakhir.
         </p>
       </Card>
+
+      <MfaCard
+        aktif={mfa.aktif}
+        wajib={mfaWajib}
+        sisaKodeCadangan={mfa.sisaKodeCadangan}
+        beranda={mfaTertahan && !wajib ? HOME_ROUTE[session.role] : null}
+      />
     </div>
   );
 }

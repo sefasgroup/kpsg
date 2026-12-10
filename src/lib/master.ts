@@ -138,6 +138,8 @@ export async function setAktifCabang(id: number, aktif: boolean): Promise<void> 
 
 export type PenggunaRow = RowDataPacket & {
   id: number;
+  /** 1 bila verifikasi dua langkah aktif. */
+  mfa_aktif: number;
   nama: string;
   username: string;
   nip: string | null;
@@ -165,6 +167,7 @@ export async function daftarPengguna(): Promise<PenggunaRow[]> {
   return query<PenggunaRow>(
     `SELECT u.id, u.nama, u.username, u.nip, u.email, u.telepon,
             u.is_active, u.must_change_pw, u.last_login_at,
+            (u.mfa_secret IS NOT NULL) AS mfa_aktif,
             u.site_id, s.nama AS site_nama,
             r.code AS role_code, r.nama AS role_nama,
             dp.no_str, dp.no_sip, dp.spesialisasi, dp.gelar_depan, dp.tarif_konsultasi,

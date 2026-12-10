@@ -5,6 +5,12 @@ import { z } from "zod";
 import { auditLog, hashPassword, requireSession, sesiBaruUntuk } from "@/lib/auth";
 import { execute, queryOne } from "@/lib/db";
 import { setSessionCookie, signSession } from "@/lib/session";
+import { renderSVG } from "uqr";
+import { mfaSiap, rahasiaTerbaca, ROLE_WAJIB_MFA } from "@/lib/mfa";
+import {
+  buatUlangKodeCadangan, konfirmasiPendaftaranMfa, mulaiPendaftaranMfa,
+  nonaktifkanMfaSendiri, statusMfa,
+} from "@/lib/mfa-akun";
 
 export type ActionResult = { ok: true } | { ok: false; error: string; field?: string };
 
@@ -52,4 +58,76 @@ export async function gantiPasswordAction(raw: unknown): Promise<ActionResult> {
   const baru = await sesiBaruUntuk(session.id);
   if (baru) await setSessionCookie(await signSession(baru));
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------
+// Verifikasi dua langkah (MFA)
+// ---------------------------------------------------------------------
+
+type Hasil<T> = { ok: true; data: T } | { ok: false; error: string };
+
+const kodeSchema = z.string().trim().min(6, "Masukkan kode 6 digit").max(20);
+
+/** Sidik akun berubah saat MFA berubah — terbitkan token baru untuk sesi ini. */
+async function perbaruiSesi(userId: number) {
+  const baru = await sesiBaruUntuk(userId);
+  if (baru) await setSessionCookie(await signSession(baru));
+}
+
+export async function mulaiMfaAction(): Promise<Hasil<{ rahasia: string; svg: string }>> {
+  const session = await requireSession();
+  if (!mfaSiap()) {
+    return { ok: false, error: "Server belum dikonfigurasi untuk MFA (MFA_KEY). Hubungi tim IT." };
+  }
+  if ((await statusMfa(session.id)).aktif) {
+    return { ok: false, error: "Verifikasi dua langkah sudah aktif." };
+  }
+  const { rahasia, uri } = await mulaiPendaftaranMfa(session.id, session.username);
+  return {
+    ok: true,
+    data: { rahasia: rahasiaTerbaca(rahasia), svg: renderSVG(uri, { border: 2 }) },
+  };
+}
+
+export async function aktifkanMfaAction(raw: unknown): Promise<Hasil<{ kodeCadangan: string[] }>> {
+  const session = await requireSession();
+  const kode = kodeSchema.safeParse(raw);
+  if (!kode.success) return { ok: false, error: kode.error.issues[0].message };
+
+  const hasil = await konfirmasiPendaftaranMfa(session.id, kode.data);
+  if (!hasil.ok) return hasil;
+
+  await auditLog({ session, aksi: "mfa_aktif", entity: "users", entityId: session.id });
+  await perbaruiSesi(session.id);
+  return { ok: true, data: { kodeCadangan: hasil.kodeCadangan } };
+}
+
+export async function buatUlangKodeCadanganAction(
+  raw: unknown,
+): Promise<Hasil<{ kodeCadangan: string[] }>> {
+  const session = await requireSession();
+  const kode = kodeSchema.safeParse(raw);
+  if (!kode.success) return { ok: false, error: kode.error.issues[0].message };
+
+  const baru = await buatUlangKodeCadangan(session.id, kode.data);
+  if (!baru) return { ok: false, error: "Kode verifikasi salah." };
+
+  await auditLog({ session, aksi: "mfa_kode_cadangan", entity: "users", entityId: session.id });
+  return { ok: true, data: { kodeCadangan: baru } };
+}
+
+export async function nonaktifkanMfaAction(raw: unknown): Promise<Hasil<true>> {
+  const session = await requireSession();
+  if (ROLE_WAJIB_MFA.includes(session.role)) {
+    return { ok: false, error: "Peran Anda wajib memakai verifikasi dua langkah." };
+  }
+  const kode = kodeSchema.safeParse(raw);
+  if (!kode.success) return { ok: false, error: kode.error.issues[0].message };
+
+  if (!(await nonaktifkanMfaSendiri(session.id, kode.data))) {
+    return { ok: false, error: "Kode verifikasi salah." };
+  }
+  await auditLog({ session, aksi: "mfa_nonaktif", entity: "users", entityId: session.id });
+  await perbaruiSesi(session.id);
+  return { ok: true, data: true };
 }

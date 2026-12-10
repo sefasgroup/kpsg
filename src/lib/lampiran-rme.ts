@@ -44,12 +44,12 @@ export async function daftarLampiran(visitId: number): Promise<LampiranRme[]> {
 /** Dipakai `app/api/berkas/` untuk menentukan hak baca. */
 export async function pemilikLampiran(
   kunci: string,
-): Promise<{ siteId: number } | null> {
-  const row = await queryOne<RowDataPacket & { site_id: number }>(
-    `SELECT site_id FROM visit_documents WHERE kunci = ? AND deleted_at IS NULL`,
+): Promise<{ id: number; siteId: number } | null> {
+  const row = await queryOne<RowDataPacket & { id: number; site_id: number }>(
+    `SELECT id, site_id FROM visit_documents WHERE kunci = ? AND deleted_at IS NULL`,
     [kunci],
   );
-  return row ? { siteId: Number(row.site_id) } : null;
+  return row ? { id: Number(row.id), siteId: Number(row.site_id) } : null;
 }
 
 export type HasilUnggah = {

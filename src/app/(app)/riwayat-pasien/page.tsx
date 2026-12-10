@@ -8,6 +8,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatCard } from "@/components/ui/stat-card";
 import { requireRole } from "@/lib/auth";
+import { catatAkses } from "@/lib/audit-akses";
 import { cariPasien } from "@/lib/patients";
 import { kopKlinik } from "@/lib/dokumen";
 import { alergiPasien, riwayatKunjungan, riwayatLab, ringkasanPasien } from "@/lib/riwayat";
@@ -109,6 +110,11 @@ export default async function RiwayatPasienPage({
   // Tanpa cabang aktif (Super Admin, "Semua Cabang") kop memakai cabang
   // tempat pasien terdaftar — bukan cabang ber-id terkecil.
   const klinik = await kopKlinik(session.siteId ?? pasien?.site_id ?? null);
+
+  if (pasien) {
+    // Seluruh riwayat lintas cabang satu pasien — akses paling luas di sistem.
+    await catatAkses({ session, aksi: "view", entity: "patients", entityId: pasienId, info: { layar: "riwayat" } });
+  }
 
   if (!pasien) {
     return (

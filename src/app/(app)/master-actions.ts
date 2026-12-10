@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auditLog, requireRole } from "@/lib/auth";
 import { execute, queryOne } from "@/lib/db";
+import { resetMfaPengguna } from "@/lib/mfa-akun";
 import { z } from "zod";
 import {
   imporIcd10,
@@ -135,6 +136,30 @@ export async function resetPasswordAction(
     return { ok: true, data: undefined };
   } catch (err) {
     return gagal(err, "Gagal mengatur ulang password.");
+  }
+}
+
+/**
+ * Mengosongkan verifikasi dua langkah pengguna lain — ponsel hilang dan
+ * kode cadangan habis. Seluruh sesinya berakhir; bila perannya wajib MFA,
+ * ia mendaftar ulang saat masuk berikutnya.
+ *
+ * MFA milik sendiri tidak bisa direset dari sini: Super Admin yang bisa
+ * mencabut faktor keduanya sendiri tanpa kode sama saja tidak punya faktor
+ * kedua. Super Admin yang terkunci memakai `scripts/reset-mfa.mjs` di server.
+ */
+export async function resetMfaAction(id: number): Promise<ActionResult> {
+  const session = await requireRole(...ROLE_SA);
+  if (id === session.id) {
+    return { ok: false, error: "MFA akun sendiri dikelola dari halaman Akun Saya." };
+  }
+  try {
+    if (!(await resetMfaPengguna(id))) return { ok: false, error: "Pengguna tidak ditemukan." };
+    await auditLog({ session, aksi: "reset_mfa", entity: "users", entityId: id });
+    revalidatePath("/pengguna");
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return gagal(err, "Gagal mengatur ulang verifikasi dua langkah.");
   }
 }
 

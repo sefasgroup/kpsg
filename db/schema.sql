@@ -96,6 +96,11 @@ CREATE TABLE users (
   username       VARCHAR(60)  NOT NULL,
   email          VARCHAR(150) NULL,
   password_hash  VARCHAR(255) NOT NULL,
+  mfa_secret           VARCHAR(255) NULL COMMENT 'Rahasia TOTP aktif, terenkripsi AES-256-GCM dengan MFA_KEY. NULL = MFA belum aktif',
+  mfa_tertunda         VARCHAR(255) NULL COMMENT 'Rahasia yang sedang didaftarkan, belum dikonfirmasi kode pertama',
+  mfa_kode_cadangan    JSON         NULL COMMENT 'SHA-256 kode cadangan yang belum terpakai',
+  mfa_langkah_terakhir BIGINT UNSIGNED NULL COMMENT 'Langkah waktu TOTP terakhir yang diterima — mencegah kode yang sama dipakai dua kali',
+  mfa_aktif_at         DATETIME     NULL,
   telepon        VARCHAR(30)  NULL,
   foto_path      VARCHAR(255) NULL,
   must_change_pw TINYINT(1)   NOT NULL DEFAULT 1,
@@ -1565,4 +1570,5 @@ INSERT INTO schema_migrations (nama, cara) VALUES
   ('2026-08-18-penjamin-klaim-kepatuhan.sql', 'baseline'),
   ('2026-08-18-resep-terbit-ulang.sql', 'baseline'),
   ('2026-08-19-indeks-buku-besar.sql', 'baseline'),
-  ('2026-10-04-pembulatan-paket.sql', 'baseline');
+  ('2026-10-04-pembulatan-paket.sql', 'baseline'),
+  ('2026-12-10-mfa.sql', 'baseline');

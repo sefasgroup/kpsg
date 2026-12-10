@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import type { RowDataPacket } from "mysql2";
 import { requireSession } from "@/lib/auth";
+import { catatAkses } from "@/lib/audit-akses";
 import { bacaBerkas } from "@/lib/berkas";
 import { queryOne } from "@/lib/db";
 import { pemilikLampiran } from "@/lib/lampiran-rme";
@@ -33,6 +34,14 @@ export async function GET(
 
   const berkas = await bacaBerkas(kunci);
   if (!berkas) return new NextResponse("Tidak ditemukan", { status: 404 });
+
+  // Lampiran rekam medis (USG, rontgen, rujukan) adalah data klinis.
+  if (kunci.startsWith("rekam/")) {
+    const doc = await pemilikLampiran(kunci);
+    if (doc) {
+      await catatAkses({ session, aksi: "view", entity: "visit_documents", entityId: doc.id });
+    }
+  }
 
   return new NextResponse(new Uint8Array(berkas.isi), {
     headers: {

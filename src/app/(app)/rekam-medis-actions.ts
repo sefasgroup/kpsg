@@ -1,6 +1,7 @@
 "use server";
 
 import { requireRole } from "@/lib/auth";
+import { catatAkses } from "@/lib/audit-akses";
 import { detailRekamMedis, type DataRekamMedis } from "@/lib/rekam-medis";
 
 /**
@@ -28,6 +29,9 @@ export async function ambilRekamMedisAction(
 
   const data = await detailRekamMedis(visitId, session.nama);
   if (!data) return { ok: false, error: "Kunjungan tidak ditemukan." };
+
+  // Selalu dicatat (tanpa jeda): salinan cetak meninggalkan sistem.
+  await catatAkses({ session, aksi: "print", entity: "visits", entityId: visitId, info: { dokumen: "rekam_medis" } });
 
   return { ok: true, data };
 }

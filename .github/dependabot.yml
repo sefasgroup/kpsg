@@ -1,0 +1,28 @@
+# Pemantauan & patching dependensi otomatis — asesmen keamanan SATUSEHAT
+# kontrol 12 (SBOM + patching berkala).
+#
+# Dependabot membuka PR untuk pembaruan; PR TIDAK digabung otomatis. Setiap
+# PR tetap diuji dan ditinjau sebelum masuk `main`, karena push ke `main`
+# langsung men-deploy ke server klinik.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    # Pembaruan kecil dikumpulkan jadi satu PR supaya tidak menumpuk;
+    # versi mayor tetap terpisah karena biasanya menuntut perubahan kode.
+    groups:
+      minor-dan-patch:
+        update-types: [minor, patch]
+    labels: [dependensi]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependensi]

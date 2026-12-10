@@ -1,0 +1,79 @@
+name: Keamanan
+
+# Asesmen keamanan SATUSEHAT kontrol 11, 12, 13: SBOM dipelihara, dependensi
+# dipindai kerentanannya, dan repositori dipindai dari secret secara berkala.
+# Terpisah dari deploy.yml —
+# temuan di sini tidak menghentikan deploy, tetapi membuat run ini merah
+# sehingga terlihat di tab Actions dan notifikasi GitHub.
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  schedule:
+    # Senin 06:00 WIB — kerentanan baru diumumkan untuk versi yang tidak
+    # berubah, jadi pemindaian harus berkala, bukan hanya saat ada commit.
+    - cron: "0 23 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sbom-dan-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # SBOM dari lockfile — tanpa memasang dependensi apa pun.
+      - name: Buat SBOM (CycloneDX)
+        run: npm sbom --sbom-format cyclonedx --omit dev --package-lock-only > sbom.cdx.json
+
+      - name: Unggah SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.sha }}
+          path: sbom.cdx.json
+          retention-days: 90
+
+      # Hanya dependensi produksi; tingkat "high" ke atas membuat run gagal.
+      - name: Audit kerentanan
+        run: npm audit --omit dev --audit-level high
+
+  # Asesmen kontrol 11 & 13: tidak ada secret di source code/repository.
+  # Pengganti GitHub Secret Scanning, yang untuk repo private butuh lisensi
+  # berbayar. Memindai SELURUH riwayat git, bukan hanya commit terakhir —
+  # secret yang pernah ter-commit lalu dihapus tetap bocor di riwayat.
+  pindai-rahasia:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSI: 8.30.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pasang gitleaks (versi dipatok, checksum diperiksa)
+        run: |
+          base=https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSI}
+          berkas=gitleaks_${GITLEAKS_VERSI}_linux_x64.tar.gz
+          curl -fsSLO "$base/$berkas"
+          curl -fsSL "$base/gitleaks_${GITLEAKS_VERSI}_checksums.txt" -o checksums.txt
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "$berkas" gitleaks
+
+      # --redact: nilai rahasia tidak ikut tercetak di log Actions.
+      - name: Pindai riwayat git
+        run: ./gitleaks git --redact --verbose --report-format sarif --report-path gitleaks.sarif .
+
+      - name: Unggah laporan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-${{ github.sha }}
+          path: gitleaks.sarif
+          retention-days: 90
+          if-no-files-found: ignore

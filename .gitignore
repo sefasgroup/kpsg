@@ -16,3 +16,4 @@ storage/*
 .next-a/
 .next-b/
 .dist-aktif
+sbom.cdx.json

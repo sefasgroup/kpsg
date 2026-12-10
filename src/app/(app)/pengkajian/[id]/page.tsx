@@ -5,6 +5,7 @@ import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { requireRole } from "@/lib/auth";
+import { catatAkses } from "@/lib/audit-akses";
 import { cabangBacaDetail } from "@/lib/session";
 import {
   alergiPasien,
@@ -35,6 +36,10 @@ export default async function PengkajianDetailPage({
   // cabang lain tidak pernah sampai ke memori proses ini.
   const visit = await getKunjunganUntukPerawat(visitId, cabangBacaDetail(session));
   if (!visit) notFound();
+  await catatAkses({
+    session, aksi: "view", entity: "visits", entityId: visitId,
+    info: { layar: "pengkajian", patient_id: visit.patient_id },
+  });
 
   const [pengkajian, bmhp, alergi] = await Promise.all([
     getPengkajian(visitId),

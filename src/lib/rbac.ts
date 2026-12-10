@@ -349,6 +349,19 @@ export const HOME_ROUTE: Record<RoleCode, string> = {
   kasir: "/dashboard",
 };
 
+/**
+ * Ke mana pengguna diarahkan tepat setelah masuk. Password sementara yang
+ * wajib diganti, atau MFA wajib yang belum didaftarkan, keduanya diurus di
+ * halaman Akun Saya — dan proxy menahan pengguna di sana sampai selesai.
+ */
+export function tujuanSetelahMasuk(s: {
+  role: RoleCode;
+  mustChangePw: boolean;
+  mfaBelum?: boolean;
+}): string {
+  return s.mustChangePw || s.mfaBelum ? "/akun" : HOME_ROUTE[s.role];
+}
+
 /*
  * Perpindahan cabang ditentukan oleh PENUGASAN, bukan oleh peran, jadi
  * aturannya TIDAK tinggal di berkas ini.

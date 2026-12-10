@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { KeyRound, Pencil, Power, UserPlus } from "lucide-react";
+import { KeyRound, Pencil, Power, ShieldOff, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { ROLES, ROLE_LABEL } from "@/lib/rbac";
 import {
+  resetMfaAction,
   resetPasswordAction,
   setAktifPenggunaAction,
   simpanPenggunaAction,
@@ -328,6 +329,57 @@ export function ResetPassword({ id, nama }: { id: number; nama: string }) {
         <Field label="Password Baru" required hint="Minimal 8 karakter">
           <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
         </Field>
+      </Modal>
+    </>
+  );
+}
+
+export function ResetMfa({ id, nama }: { id: number; nama: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [proses, setProses] = useState(false);
+
+  async function reset() {
+    setProses(true);
+    try {
+      const hasil = await resetMfaAction(id);
+      if (!hasil.ok) {
+        toast.error(hasil.error);
+        return;
+      }
+      toast.success(`Verifikasi dua langkah ${nama} diatur ulang.`);
+      setOpen(false);
+      router.refresh();
+    } finally {
+      setProses(false);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="ghost" size="sm" aria-label={`Reset verifikasi dua langkah ${nama}`} onClick={() => setOpen(true)}>
+        <ShieldOff />
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        size="sm"
+        title={`Atur Ulang Verifikasi Dua Langkah — ${nama}`}
+        description="Lakukan hanya setelah memastikan identitas pemilik akun secara langsung."
+        footer={
+          <>
+            <Button onClick={() => setOpen(false)} disabled={proses}>Batal</Button>
+            <Button variant="primary" onClick={reset} disabled={proses}>
+              {proses ? "Menyimpan…" : "Atur Ulang"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body text-ink-muted">
+          Aplikasi authenticator dan kode cadangan {nama} tidak berlaku lagi, dan
+          seluruh sesinya berakhir. Bila perannya wajib MFA, ia akan diminta
+          mendaftar ulang saat masuk berikutnya.
+        </p>
       </Modal>
     </>
   );
