@@ -144,6 +144,7 @@ console.log(`\nUji pemulihan dari ${folder}\n`);
 
 let hasil = { lulus: false, tabel: [], galat: null };
 let conn;
+let dbUjiDibuat = false;
 const t0 = Date.now();
 try {
   // 1. Verifikasi
@@ -157,6 +158,7 @@ try {
   // 2. Basis data sementara
   conn = await mysql.createConnection(koneksi);
   await conn.query(`CREATE DATABASE \`${dbUji}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  dbUjiDibuat = true;
   catat(`2. Basis data sementara dibuat: ${dbUji}`);
 
   // 3. Muat dump
@@ -222,20 +224,24 @@ try {
 } catch (e) {
   hasil.galat = e instanceof Error ? e.message : String(e);
 } finally {
-  if (conn) {
+  if (conn && dbUjiDibuat) {
     try {
       await conn.query(`DROP DATABASE IF EXISTS \`${dbUji}\``);
       catat(`5. Basis data sementara dihapus`);
     } catch (e) {
       catat(`5. GAGAL menghapus ${dbUji} — hapus manual: DROP DATABASE \`${dbUji}\`; (${e.message})`);
     }
-    await conn.end();
   }
+  await conn?.end();
 }
 
 const rto = Date.now() - t0;
 const rpo = mulai.getTime() - dibuat.getTime();
 const beda = hasil.tabel.filter((r) => r.pulih !== null && r.pulih !== r.prod);
+
+const petunjukHak = /access denied/i.test(hasil.galat ?? "")
+  ? `\nAkun ${koneksi.user} tidak berhak membuat basis data uji. Berikan hak khusus\nuntuk basis data uji saja (bukan produksi), lalu ulangi:\n  mysql -e "GRANT ALL ON \\\`${db.replace(/_/g, "\\\\_")}\\\\_ujipulih\\\\_%\\\`.* TO '${koneksi.user}'@'localhost';"\n`
+  : "";
 
 const laporan = `LAPORAN UJI PEMULIHAN (DISASTER RECOVERY)
 SIM Klinik KPSG
@@ -246,7 +252,7 @@ Backup diuji    : ${folder}
 Backup dibuat   : ${dibuat.toISOString()}
 Enkripsi        : ${terenkripsi ? "AES-256-GCM" : "TIDAK ADA"}
 Hasil           : ${hasil.lulus ? "LULUS — basis data berhasil dipulihkan dari backup" : "GAGAL"}
-${hasil.galat ? `Galat           : ${hasil.galat}\n` : ""}
+${hasil.galat ? `Galat           : ${hasil.galat}\n${petunjukHak}` : ""}
 UKURAN
   RTO terukur   : ${detik(rto)}  (verifikasi + pemulihan basis data penuh)
   RPO saat uji  : ${durasi(rpo)}  (umur backup terbaru = data yang hilang bila server musnah saat ini)
@@ -263,8 +269,7 @@ ${
     : "  (tidak sampai tahap perbandingan)"
 }
 ${beda.length ? "\n  * selisih wajar bila data masuk setelah backup dibuat\n" : ""}
-Basis data produksi hanya dibaca selama uji. Basis data sementara dihapus
-setelah uji selesai.
+Basis data produksi hanya dibaca selama uji.${dbUjiDibuat ? " Basis data sementara dihapus\nsetelah uji selesai." : ""}
 `;
 
 const folderLaporan = path.join(path.dirname(path.resolve(folder)), "laporan-uji-pulih");
