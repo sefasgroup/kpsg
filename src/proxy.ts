@@ -12,6 +12,18 @@ import { canAccess } from "@/lib/rbac";
 
 const PUBLIC = ["/login", "/api/auth/login", "/api/auth/mfa", "/api/auth/sesi-berakhir"];
 
+/*
+ * Identitas pemanggil untuk log akses nginx (asesmen SATUSEHAT kontrol 15):
+ * nginx mencatat header ini lewat `$upstream_http_x_kpsg_pengguna` lalu
+ * menyembunyikannya dari browser (`proxy_hide_header`). Isinya hanya ID
+ * akun dan kode peran — bukan nama, apalagi data pasien.
+ */
+const HEADER_PENGGUNA = "x-kpsg-pengguna";
+function tandai(res: NextResponse, s: { id: number; role: string }) {
+  res.headers.set(HEADER_PENGGUNA, `${s.id}/${s.role}`);
+  return res;
+}
+
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -43,14 +55,14 @@ export default async function proxy(request: NextRequest) {
     pathname !== "/akun" &&
     !pathname.startsWith("/api/auth/")
   ) {
-    return NextResponse.redirect(new URL("/akun", request.url));
+    return tandai(NextResponse.redirect(new URL("/akun", request.url)), session);
   }
 
   if (!canAccess(session.role, pathname)) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return tandai(NextResponse.redirect(new URL("/dashboard", request.url)), session);
   }
 
-  return NextResponse.next();
+  return tandai(NextResponse.next(), session);
 }
 
 export const config = {
