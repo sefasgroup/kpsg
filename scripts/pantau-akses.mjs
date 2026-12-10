@@ -72,6 +72,10 @@ const angka = (nama, bawaan) => {
   return n;
 };
 
+/** Waktu WIB yang terbaca manusia untuk Detail di Audit Log (bukan ISO UTC). */
+const wib = (d) =>
+  d instanceof Date ? d.toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }) + " WIB" : d;
+
 const lihatSaja = arg.includes("--lihat");
 const MENIT = angka("menit", 60);
 const AMBANG_LIHAT = angka("ambang-lihat", 25);
@@ -130,7 +134,7 @@ const temuan = [];
         `${r.nama} (${r.username}, ${r.peran}) membuka ${r.n} rekam medis berbeda dalam ${MENIT} menit ` +
         `(ambang ${AMBANG_LIHAT}). Pastikan ini pekerjaan yang wajar; bila tidak, nonaktifkan akunnya ` +
         `dan periksa Audit Log.`,
-      rincian: { ambang: AMBANG_LIHAT, jendela_menit: MENIT, dari: r.dari, sampai: r.sampai },
+      rincian: { ambang: AMBANG_LIHAT, jendela_menit: MENIT, dari: wib(r.dari), sampai: wib(r.sampai) },
     });
   }
 }
@@ -157,7 +161,7 @@ const temuan = [];
       pesan:
         `${r.nama} (${r.username}, ${r.peran}) mencetak ${r.n} rekam medis dalam ${MENIT} menit ` +
         `(ambang ${AMBANG_CETAK}). Rekam medis cetak yang keluar dari klinik tidak bisa ditarik kembali.`,
-      rincian: { ambang: AMBANG_CETAK, jendela_menit: MENIT, dari: r.dari, sampai: r.sampai },
+      rincian: { ambang: AMBANG_CETAK, jendela_menit: MENIT, dari: wib(r.dari), sampai: wib(r.sampai) },
     });
   }
 }
@@ -189,7 +193,7 @@ if (MALAM) {
       pesan:
         `${r.nama} (${r.username}, ${r.peran}) membuka/mencetak rekam medis ${r.n} kali pada ${jam} WIB. ` +
         `Pastikan memang ada layanan pada jam tersebut.`,
-      rincian: { jam_malam: jamMalam, dari: r.dari, sampai: r.sampai },
+      rincian: { jam_malam: jamMalam, dari: wib(r.dari), sampai: wib(r.sampai) },
     });
   }
 }
@@ -220,7 +224,7 @@ if (MALAM) {
         `${r.n} login gagal untuk username "${String(r.username).slice(0, 60)}" dalam ${MENIT_LOGIN} menit, ` +
         `dari ${r.jumlah_ip} alamat IP.` +
         (ada ? " Akun dikunci sementara oleh sistem; minta pemiliknya memastikan passwordnya kuat." : ""),
-      rincian: { ambang: AMBANG_LOGIN_AKUN, jendela_menit: MENIT_LOGIN, dari: r.dari, sampai: r.sampai },
+      rincian: { ambang: AMBANG_LOGIN_AKUN, jendela_menit: MENIT_LOGIN, dari: wib(r.dari), sampai: wib(r.sampai) },
     });
   }
 
@@ -244,7 +248,7 @@ if (MALAM) {
       pesan:
         `${r.n} login gagal dari IP ${r.ip} ke ${r.jumlah_akun} username berbeda dalam ${MENIT_LOGIN} menit. ` +
         `Pertimbangkan memblokir IP ini di firewall: ufw deny from ${r.ip}`,
-      rincian: { ambang: AMBANG_LOGIN_IP, jendela_menit: MENIT_LOGIN, dari: r.dari, sampai: r.sampai },
+      rincian: { ambang: AMBANG_LOGIN_IP, jendela_menit: MENIT_LOGIN, dari: wib(r.dari), sampai: wib(r.sampai) },
     });
   }
 }
@@ -272,7 +276,7 @@ if (MALAM) {
         `${r.n} kode verifikasi salah untuk ${r.nama} (${r.username}) dalam ${MENIT_LOGIN} menit. ` +
         `Kode MFA hanya diminta SETELAH password benar — password akun ini kemungkinan sudah diketahui ` +
         `orang lain. Segera reset passwordnya.`,
-      rincian: { ambang: AMBANG_MFA, jendela_menit: MENIT_LOGIN, dari: r.dari, sampai: r.sampai, jumlah_ip: Number(r.jumlah_ip) },
+      rincian: { ambang: AMBANG_MFA, jendela_menit: MENIT_LOGIN, dari: wib(r.dari), sampai: wib(r.sampai), jumlah_ip: Number(r.jumlah_ip) },
     });
   }
 }
