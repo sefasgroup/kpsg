@@ -1,4 +1,5 @@
 import mysql, { type Pool, type RowDataPacket, type ResultSetHeader } from "mysql2/promise";
+import { opsiAutentikasi } from "./db-koneksi.mjs";
 
 /**
  * Pool MySQL tunggal per proses.
@@ -24,6 +25,7 @@ function createPool(): Pool {
     bigNumberStrings: false,
     // DECIMAL dikembalikan sebagai string agar nilai uang tidak kehilangan presisi.
     decimalNumbers: false,
+    ...opsiAutentikasi(process.env),
   });
 }
 

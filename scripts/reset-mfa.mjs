@@ -13,6 +13,7 @@
  *   node scripts/reset-mfa.mjs --user=superadmin
  */
 import mysql from "mysql2/promise";
+import { opsiAutentikasi } from "../src/lib/db-koneksi.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -42,6 +43,7 @@ const conn = await mysql.createConnection({
   user: env.DB_USER ?? "root",
   password: env.DB_PASSWORD ?? "",
   database: env.DB_NAME ?? "simklinik_kpsg",
+  ...opsiAutentikasi(env),
 });
 
 try {

@@ -33,6 +33,7 @@ import { mkdir, open, readFile, readdir, stat, writeFile } from "node:fs/promise
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
 import mysql from "mysql2/promise";
+import { argAutentikasiCli, opsiAutentikasi } from "../src/lib/db-koneksi.mjs";
 
 function bacaEnv() {
   const env = { ...process.env };
@@ -97,6 +98,7 @@ const koneksi = {
   port: Number(env.DB_PORT ?? 3306),
   user: env.DB_USER ?? "root",
   password: env.DB_PASSWORD ?? "",
+  ...opsiAutentikasi(env),
 };
 
 // --- Pilih backup ----------------------------------------------------------
@@ -170,6 +172,7 @@ try {
     [
       "--host", koneksi.host,
       "--port", String(koneksi.port),
+      ...argAutentikasiCli(env),
       "--user", koneksi.user,
       "--default-character-set=utf8mb4",
       dbUji,

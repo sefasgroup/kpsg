@@ -34,6 +34,7 @@ import { readFileSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import mysql from "mysql2/promise";
+import { opsiAutentikasi } from "../src/lib/db-koneksi.mjs";
 
 const arg = process.argv.slice(2);
 const EKSEKUSI = arg.includes("--ya");
@@ -112,6 +113,7 @@ const c = await mysql.createConnection({
   password: env.DB_PASSWORD,
   database: env.DB_NAME ?? "simklinik_kpsg",
   multipleStatements: false,
+  ...opsiAutentikasi(env),
 });
 
 const hitung = async (tabel, where = "") => {

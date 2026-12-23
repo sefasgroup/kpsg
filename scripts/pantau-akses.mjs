@@ -44,6 +44,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import mysql from "mysql2/promise";
+import { opsiAutentikasi } from "../src/lib/db-koneksi.mjs";
 
 function bacaEnv() {
   const env = { ...process.env };
@@ -105,6 +106,7 @@ const conn = await mysql.createConnection({
   password: env.DB_PASSWORD ?? "",
   database: env.DB_NAME ?? "simklinik_kpsg",
   timezone: "local",
+  ...opsiAutentikasi(env),
 });
 
 /** @type {{aturan:string, kunci:string, userId:number|null, siteId:number|null, ip:string|null, judul:string, pesan:string, jumlah:number, menitUlang:number, rincian:object}[]} */

@@ -38,6 +38,7 @@ import { createReadStream, createWriteStream, readFileSync } from "node:fs";
 import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
+import { argAutentikasiCli } from "../src/lib/db-koneksi.mjs";
 
 function bacaEnv() {
   const env = { ...process.env };
@@ -281,6 +282,7 @@ console.log("  1/3  mysqldump…");
 const argDump = [
   "--host", env.DB_HOST ?? "127.0.0.1",
   "--port", String(env.DB_PORT ?? 3306),
+  ...argAutentikasiCli(env),
   "--user", env.DB_USER ?? "root",
   "--single-transaction",
   // MySQL 8.0.21+ meminta hak PROCESS untuk dump tablespace; akun aplikasi

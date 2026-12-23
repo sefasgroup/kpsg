@@ -25,6 +25,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import mysql from "mysql2/promise";
+import { opsiAutentikasi } from "../src/lib/db-koneksi.mjs";
 
 function bacaEnv() {
   const env = { ...process.env };
@@ -72,6 +73,7 @@ const conn = await mysql.createConnection({
   user: env.DB_USER ?? "root",
   password: env.DB_PASSWORD ?? "",
   database: db,
+  ...opsiAutentikasi(env),
   // Satu berkas migrasi berisi banyak pernyataan.
   multipleStatements: true,
 });

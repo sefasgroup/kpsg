@@ -19,6 +19,7 @@
  * tidak masuk audit log — salin sekarang, atau jalankan ulang.
  */
 import mysql from "mysql2/promise";
+import { opsiAutentikasi } from "../src/lib/db-koneksi.mjs";
 import bcrypt from "bcryptjs";
 import { randomInt } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -75,6 +76,7 @@ const pool = mysql.createPool({
   password: env.DB_PASSWORD ?? "",
   database: env.DB_NAME ?? "simklinik_kpsg",
   connectionLimit: 4,
+  ...opsiAutentikasi(env),
 });
 
 let syarat = `password_hash = ?`;
